@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The GOAT Run — Admin</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d0d;
+    color: #eee;
+    font-family: Arial, Helvetica, sans-serif;
+    padding: 32px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: #888; margin-bottom: 28px; font-size: 14px; }
+
+  .card {
+    background: #171717;
+    border: 1px solid #2a2a2a;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: #aaa; margin-bottom: 14px; }
+
+  label { display: block; font-size: 13px; color: #999; margin-bottom: 6px; }
+  input[type="number"] {
+    background: #0d0d0d; border: 1px solid #333; color: #fff;
+    border-radius: 6px; padding: 8px 10px; font-size: 15px; width: 100px;
+  }
+
+  .file-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #262626; color: #ddd; border: 1px solid #3a3a3a;
+    border-radius: 6px; padding: 10px 16px; font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+  .file-btn:hover { background: #2f2f2f; }
+  #fileName { color: #7cff3c; font-size: 13px; margin-top: 8px; }
+
+  .stats-row { display: flex; gap: 16px; margin: 16px 0; }
+  .stat-box { flex: 1; background: #0d0d0d; border-radius: 8px; padding: 12px; text-align: center; }
+  .stat-box .n { font-size: 22px; font-weight: 800; }
+  .stat-box .l { font-size: 11px; color: #888; letter-spacing: 0.05em; }
+  .stat-box.qualified .n { color: #7cff3c; }
+  .stat-box.eliminated .n { color: #ff4d4d; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #262626; }
+  th { color: #888; font-weight: 600; }
+  .status-pill { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+  .status-pill.qualified { background: #1c3b0c; color: #7cff3c; }
+  .status-pill.disqualified { background: #3b0c14; color: #ff4d5e; }
+  .status-pill.pending { background: #2a2a2a; color: #999; }
+  #previewNote { color: #666; font-size: 12px; margin-top: 8px; }
+
+  .push-btn {
+    width: 100%; background: #ff7a1a; color: #1a0e00; border: none;
+    border-radius: 8px; padding: 14px; font-size: 15px; font-weight: 800;
+    cursor: pointer; letter-spacing: 0.02em;
+  }
+  .push-btn:hover { background: #ff8c3a; }
+  .push-btn:disabled { background: #3a3a3a; color: #777; cursor: not-allowed; }
+
+  .open-btn {
+    width: 100%; background: #262626; color: #ddd; border: 1px solid #3a3a3a;
+    border-radius: 8px; padding: 12px; font-size: 14px; font-weight: 700;
+    cursor: pointer; margin-top: 10px;
+  }
+  .open-btn:hover { background: #2f2f2f; }
+
+  #pushedMsg { margin-top: 12px; font-size: 13px; color: #7cff3c; display: none; }
+
+  code { background: #0d0d0d; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  pre { background: #0d0d0d; padding: 10px; border-radius: 6px; font-size: 12px; overflow-x: auto; color: #aaa; }
+</style>
+</head>
+<body>
+  <h1>The GOAT Run — Round Control</h1>
+  <div class="sub">Upload each round's CSV here. The display screen updates automatically — it has no controls of its own.</div>
+
+  <div class="card">
+    <h2>1. Round number</h2>
+    <label for="roundInput">Round</label>
+    <input type="number" id="roundInput" min="1" value="1">
+  </div>
+
+  <div class="card">
+    <h2>2. Upload CSV</h2>
+    <label class="file-btn">
+      Choose CSV file
+      <input type="file" id="fileInput" accept=".csv,text/csv" style="display:none">
+    </label>
+    <div id="fileName"></div>
+
+    <div id="previewSection" style="display:none">
+      <div class="stats-row">
+        <div class="stat-box"><div id="totalCount" class="n">0</div><div class="l">TOTAL TEAMS</div></div>
+        <div class="stat-box qualified"><div id="qualifiedCount" class="n">0</div><div class="l">QUALIFIED</div></div>
+        <div class="stat-box eliminated"><div id="eliminatedCount" class="n">0</div><div class="l">ELIMINATED</div></div>
+      </div>
+      <table>
+        <thead><tr><th>Team ID</th><th>Status</th></tr></thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+      <div id="previewNote"></div>
+    </div>
+
+    <div style="margin-top:10px">
+      <details>
+        <summary style="cursor:pointer; color:#888; font-size:13px;">CSV format</summary>
+        <pre>team_id,status
+001,qualified
+002,disqualified
+003,pending</pre>
+      </details>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Push to display</h2>
+    <button id="pushBtn" class="push-btn" disabled>Push to Display</button>
+    <div id="pushedMsg"></div>
+    <button id="openDisplayBtn" class="open-btn">Open Display Screen (new window)</button>
+  </div>
+
+<script>
+(function () {
+  var STORAGE_KEY = 'goatBoardData';
+  var CHANNEL_NAME = 'goat-board-channel';
+  var LAST_ROUND_KEY = 'goatLastRound';
+
+  var roundInput = document.getElementById('roundInput');
+  var fileInput = document.getElementById('fileInput');
+  var fileNameEl = document.getElementById('fileName');
+  var previewSection = document.getElementById('previewSection');
+  var totalCountEl = document.getElementById('totalCount');
+  var qualifiedCountEl = document.getElementById('qualifiedCount');
+  var eliminatedCountEl = document.getElementById('eliminatedCount');
+  var previewBody = document.getElementById('previewBody');
+  var previewNote = document.getElementById('previewNote');
+  var pushBtn = document.getElementById('pushBtn');
+  var pushedMsg = document.getElementById('pushedMsg');
+  var openDisplayBtn = document.getElementById('openDisplayBtn');
+
+  var currentTeams = null;
+
+  var lastRound = localStorage.getItem(LAST_ROUND_KEY);
+  if (lastRound) roundInput.value = (parseInt(lastRound, 10) + 1) || 1;
+
+  function parseCSV(text) {
+    var lines = text.replace(/\r/g, '').split('\n').filter(function (l) { return l.trim().length > 0; });
+    if (!lines.length) return [];
+
+    var start = 0;
+    var firstCols = lines[0].split(',').map(function (c) { return c.trim().toLowerCase(); });
+    if (firstCols[0] === 'team_id' || firstCols[0] === 'team') start = 1;
+
+    var teams = [];
+    for (var i = start; i < lines.length; i++) {
+      var cols = lines[i].split(',');
+      var id = (cols[0] || '').trim();
+      var status = (cols[1] || '').trim().toLowerCase();
+      if (!id) continue;
+      if (status !== 'qualified' && status !== 'disqualified') status = 'pending';
+      teams.push({ id: id, status: status });
+    }
+    return teams;
+  }
+
+  fileInput.addEventListener('change', function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    fileNameEl.textContent = 'Loaded: ' + file.name;
+
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      currentTeams = parseCSV(ev.target.result);
+      showPreview(currentTeams);
+      pushBtn.disabled = currentTeams.length === 0;
+    };
+    reader.readAsText(file);
+  });
+
+  function showPreview(teams) {
+    var qualified = 0, eliminated = 0;
+    teams.forEach(function (t) {
+      if (t.status === 'qualified') qualified++;
+      else if (t.status === 'disqualified') eliminated++;
+    });
+    totalCountEl.textContent = teams.length;
+    qualifiedCountEl.textContent = qualified;
+    eliminatedCountEl.textContent = eliminated;
+
+    var previewRows = teams.slice(0, 12);
+    previewBody.innerHTML = previewRows.map(function (t) {
+      return '<tr><td>' + t.id + '</td><td><span class="status-pill ' + t.status + '">' + t.status + '</span></td></tr>';
+    }).join('');
+    previewNote.textContent = teams.length > previewRows.length
+      ? ('Showing first ' + previewRows.length + ' of ' + teams.length + ' rows.')
+      : '';
+
+    previewSection.style.display = 'block';
+    pushedMsg.style.display = 'none';
+  }
+
+  pushBtn.addEventListener('click', function () {
+    if (!currentTeams || !currentTeams.length) return;
+
+    var qualified = 0, eliminated = 0;
+    currentTeams.forEach(function (t) {
+      if (t.status === 'qualified') qualified++;
+      else if (t.status === 'disqualified') eliminated++;
+    });
+
+    var round = parseInt(roundInput.value, 10) || 1;
+    var payload = { round: round, teams: currentTeams, qualified: qualified, eliminated: eliminated };
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(LAST_ROUND_KEY, String(round));
+
+    if ('BroadcastChannel' in window) {
+      new BroadcastChannel(CHANNEL_NAME).postMessage(payload);
+    }
+
+    pushedMsg.textContent = 'Pushed round ' + round + ' to display — ' + qualified + ' qualified, ' + eliminated + ' eliminated.';
+    pushedMsg.style.display = 'block';
+  });
+
+  openDisplayBtn.addEventListener('click', function () {
+    window.open('display.html', '_blank');
+  });
+})();
+</script>
+</body>
+</html>

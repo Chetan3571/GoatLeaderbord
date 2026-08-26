@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The GOAT Run — Leaderboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    color: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    overflow: hidden;
+  }
+
+  #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+
+  /* ---------- Header ----------
+     Values converted from Figma spec at the reference canvas size (2816 x 1280):
+     px -> vw = px/2816*100 ; px -> vh = px/1280*100
+  */
+  header {
+    flex: 0 0 auto;
+    height: 4.81vh;               /* 61.5685px */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1.49vw;             /* 42px */
+    background: #000;
+  }
+  .left-group {
+    display: flex;
+    align-items: center;
+    height: 4.81vh;                /* 61.5685px */
+    gap: 0.85vw;                   /* 24px */
+  }
+  .right-group {
+    display: flex;
+    align-items: center;
+    height: 3.89vh;                /* 49.755px */
+    gap: 0.92vw;                   /* 25.86px */
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 3.89vh;                 /* 49.755px */
+    padding: 0.83vh 0.63vw;         /* 10.59px / 17.65px */
+    border-radius: 0.25vw;          /* 7.06px */
+    border: 1px solid #2c2c2c;
+    background: #141414;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    font-size: 1.9vh;
+    white-space: nowrap;
+  }
+  .pill-leaderboard { color: #fff; }
+  .pill-goat {
+    background-color: #141414;
+    background-image: linear-gradient(90deg, #ff3d63, #ff7a1a, #ffce33, #8bd92c);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  .stat {
+    display: inline-flex;
+    align-items: center;
+    height: 3.89vh;                 /* 49.755px */
+    padding: 0.83vh 0.63vw;         /* 10.59px / 17.65px */
+    border-radius: 0.25vw;          /* 7.06px */
+    border: 1px solid #2c2c2c;
+    gap: 0.92vw;                    /* 25.86px, between number and label */
+    font-weight: 800;
+    font-size: 1.9vh;
+    white-space: nowrap;
+  }
+  .stat .num { font-size: 2.6vh; }
+  .stat-round { color: #fff; }
+  .stat-qualified .num, .stat-qualified .lbl { color: #7cff3c; }
+  .stat-eliminated .num, .stat-eliminated .lbl { color: #ff4d4d; }
+
+  /* ---------- Board ---------- */
+  #board-wrap {
+    flex: 1 1 auto;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #board-track {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+  }
+
+  .board-copy {
+    height: 100%;
+    column-width: 7vw;
+    column-gap: 1.8vw;
+    column-fill: auto;
+    padding: 0.8vh 0.7vw;
+  }
+
+  .cluster {
+    display: flex;
+    break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+    gap: 0.28vw;
+    background: #171717;
+    border-radius: 5px;
+    padding: 0.45vh 0.35vw;
+    margin-bottom: 0.55vh;
+  }
+
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 0;
+    padding: 0.8vh 0.15vw;
+    border-radius: 3px;
+    font-weight: 700;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 1.15vh;
+    letter-spacing: 0.01em;
+    background: #292929;
+    color: #cfcfcf;
+    white-space: nowrap;
+  }
+  .box.qualified { background: #7cff3c; color: #0a1a00; }
+  .box.disqualified { background: #ff4d5e; color: #200; }
+
+  /* ---------- Waiting state ---------- */
+  #empty-state {
+    position: absolute; inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #444;
+    font-size: 2.2vh;
+    letter-spacing: 0.05em;
+  }
+  #empty-state.hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="left-group">
+      <span class="pill pill-leaderboard">LEADERBOARD</span>
+      <span class="pill pill-goat">THE GOAT RUN</span>
+    </div>
+    <div class="right-group">
+      <span class="stat stat-round">ROUND: <span id="roundVal">–</span></span>
+      <span class="stat stat-qualified"><span id="qualifiedCount" class="num">0</span> <span class="lbl">QUALIFIED</span></span>
+      <span class="stat stat-eliminated"><span id="eliminatedCount" class="num">0</span> <span class="lbl">ELIMINATED</span></span>
+    </div>
+  </header>
+
+  <div id="board-wrap">
+    <div id="board-track"></div>
+    <div id="empty-state">WAITING FOR DATA FROM ADMIN PAGE…</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var STORAGE_KEY = 'goatBoardData';
+  var CHANNEL_NAME = 'goat-board-channel';
+
+  var boardTrack = document.getElementById('board-track');
+  var emptyState = document.getElementById('empty-state');
+  var roundVal = document.getElementById('roundVal');
+  var qualifiedCountEl = document.getElementById('qualifiedCount');
+  var eliminatedCountEl = document.getElementById('eliminatedCount');
+
+  function buildClusterHTML(team) {
+    var letters = ['A', 'B', 'C', 'D'];
+    var statusClass = team.status === 'qualified' ? 'qualified' : (team.status === 'disqualified' ? 'disqualified' : '');
+    var boxes = letters.map(function (l) {
+      return '<div class="box ' + statusClass + '">' + team.id + l + '</div>';
+    }).join('');
+    return '<div class="cluster">' + boxes + '</div>';
+  }
+
+  function renderData(data) {
+    if (!data || !data.teams || !data.teams.length) return;
+
+    roundVal.textContent = data.round;
+    qualifiedCountEl.textContent = data.qualified;
+    eliminatedCountEl.textContent = data.eliminated;
+
+    var clustersHTML = data.teams.map(buildClusterHTML).join('');
+
+    boardTrack.innerHTML = '<div class="board-copy">' + clustersHTML + '</div>';
+    emptyState.classList.add('hidden');
+  }
+
+  function loadFromStorage() {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    try { renderData(JSON.parse(raw)); } catch (e) {}
+  }
+
+  window.addEventListener('storage', function (e) {
+    if (e.key === STORAGE_KEY) loadFromStorage();
+  });
+
+  if ('BroadcastChannel' in window) {
+    var channel = new BroadcastChannel(CHANNEL_NAME);
+    channel.onmessage = function (e) { renderData(e.data); };
+  }
+
+  loadFromStorage();
+})();
+</script>
+</body>
+</html>
